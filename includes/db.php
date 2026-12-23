@@ -19,12 +19,19 @@ function db(): PDO
             DB_NAME,
             DB_CHARSET
         );
+        if (defined('DB_PORT') && DB_PORT !== '') {
+            $dsn .= ';port=' . (int) DB_PORT;
+        }
 
         $options = [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES   => false,
         ];
+
+        if (defined('DB_SSL') && DB_SSL) {
+            $options[PDO::MYSQL_ATTR_SSL_CA] = '/etc/ssl/certs/ca-certificates.crt';
+        }
 
         try {
             $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);

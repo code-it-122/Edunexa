@@ -1,0 +1,20 @@
+{
+	auto_https off
+	admin off
+	frankenphp
+}
+
+:{$PORT:80} {
+	root * /app
+	encode zstd br gzip
+
+	# Never expose source, secrets, seeds, tests or tooling over HTTP.
+	@private {
+		path /config/* /includes/* /database/* /tests/* /vendor/* /docs/* /node_modules/*
+		path /.git/* /.env* /composer.* /package.json /package-lock.json
+		path /Dockerfile* /Caddyfile /*.md /tatus*
+	}
+	respond @private 404
+
+	php_server
+}
