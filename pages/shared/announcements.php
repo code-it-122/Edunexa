@@ -23,10 +23,11 @@ require_once ROOT . '/includes/db.php';
 session_boot();
 require_login();
 
-$user      = current_user();
-$pageRole  = $user['role'];
-$isManager = in_array($user['role'], ['principal', 'admin'], true);
-$pageTitle = $pageTitle ?? ($isManager ? 'Announcements' : 'Notices');
+$user       = current_user();
+$pageRole   = $user['role'];
+$isManager  = in_array($user['role'], ['principal', 'admin'], true);
+$pageTitle  = $pageTitle  ?? ($isManager ? 'Announcements' : 'Notices');
+$activeMenu = $activeMenu ?? 'Announcements';
 
 require_once ROOT . '/includes/layout_header.php';
 ?>

@@ -1,13 +1,10 @@
 <?php
 /**
- * CASPA School OS – HTML layout header
+ * CASPA School OS – includes/layout_header.php
  *
- * Usage at the top of every logged-in page:
- *   $pageTitle = 'Dashboard';        // required
- *   $pageRole  = 'admin';            // optional (defaults to user's session role)
- *   $activeMenu = 'Dashboard';       // optional menu active highlight override
- *   $breadcrumbs = [...];           // optional custom breadcrumbs array
- *   require_once ROOT . '/includes/layout_header.php';
+ * Shared HTML layout header (sidebar + topnav).
+ * Every page sets $pageTitle, $pageRole, $activeMenu before including this.
+ * Optional: $breadcrumbs (array of ['label'=>'...','href'=>'...'])
  */
 
 declare(strict_types=1);
@@ -16,106 +13,231 @@ if (!defined('ROOT')) {
     define('ROOT', dirname(__DIR__));
 }
 
+require_once ROOT . '/config/config.php';
 require_once ROOT . '/includes/auth.php';
 
-session_boot();
-$user = current_user();
+$user      = current_user();
+$userRole  = $user['role']  ?? 'guest';
+$userName  = $user['name']  ?? '';
+$userEmail = $user['email'] ?? '';
 
-// Each page sets $pageTitle before including this file
-$rawPageTitle = $pageTitle ?? 'Dashboard';
-$pageTitleHtml = htmlspecialchars($rawPageTitle, ENT_QUOTES);
-$docTitle = $pageTitleHtml . ' – CASPA School OS';
-$userRole = $user['role'] ?? ($pageRole ?? 'guest');
+$pageTitle  = $pageTitle  ?? 'CASPA School OS';
+$pageRole   = $pageRole   ?? $userRole;
+$activeMenu = $activeMenu ?? '';
+$breadcrumbs = $breadcrumbs ?? [];
 
-// Centralized role menus array (as required)
+// ── Initials for avatar ──────────────────────────────────────────────────────
+$_nameParts = array_filter(explode(' ', trim($userName)));
+$_initials  = count($_nameParts) >= 2
+    ? strtoupper(substr(reset($_nameParts), 0, 1) . substr(end($_nameParts), 0, 1))
+    : strtoupper(substr($userName, 0, 2));
+
+// ── Role-specific sidebar menus ──────────────────────────────────────────────
+// Each section: ['section' => 'LABEL', 'items' => [...]]
+// Each item: ['label', 'icon', 'href', 'badge' (optional), 'soon' (optional bool)]
+
 $roleMenus = [
-    'teacher' => [
-        ['label' => 'Dashboard',   'icon' => 'bi-speedometer2',   'href' => APP_URL . '/pages/teacher/dashboard.php'],
-        ['label' => 'My Classes',  'icon' => 'bi-easel',          'href' => APP_URL . '/pages/teacher/classes.php'],
-        ['label' => 'Attendance',  'icon' => 'bi-calendar-check', 'href' => APP_URL . '/pages/teacher/attendance.php'],
-        ['label' => 'Assignments', 'icon' => 'bi-journal-text',   'href' => APP_URL . '/pages/teacher/assignments.php'],
-    ],
-    'admin' => [
-        ['label' => 'Dashboard',     'icon' => 'bi-speedometer2',  'href' => APP_URL . '/pages/admin/dashboard.php'],
-        ['label' => 'Students',      'icon' => 'bi-mortarboard',   'href' => APP_URL . '/pages/admin/students.php'],
-        ['label' => 'Classes',       'icon' => 'bi-building',      'href' => APP_URL . '/pages/admin/classes.php'],
-        ['label' => 'Attendance Overview', 'icon' => 'bi-calendar-check', 'href' => APP_URL . '/pages/admin/attendance.php'],
-        ['label' => 'Announcements', 'icon' => 'bi-megaphone',     'href' => APP_URL . '/pages/admin/announcements.php'],
-    ],
-    'principal' => [
-        ['label' => 'Dashboard',           'icon' => 'bi-speedometer2',   'href' => APP_URL . '/pages/principal/dashboard.php'],
-        ['label' => 'Students',            'icon' => 'bi-mortarboard',    'href' => APP_URL . '/pages/principal/students.php'],
-        ['label' => 'Attendance Overview', 'icon' => 'bi-calendar-check', 'href' => APP_URL . '/pages/principal/attendance.php'],
-        ['label' => 'Announcements',       'icon' => 'bi-megaphone',      'href' => APP_URL . '/pages/principal/announcements.php'],
-    ],
+
     'student' => [
-        ['label' => 'Dashboard',   'icon' => 'bi-speedometer2',   'href' => APP_URL . '/pages/student/dashboard.php'],
-        ['label' => 'Assignments', 'icon' => 'bi-journal-text',   'href' => APP_URL . '/pages/student/assignments.php'],
-        ['label' => 'Attendance',  'icon' => 'bi-calendar-check', 'href' => APP_URL . '/pages/student/attendance.php'],
+        [
+            'section' => 'WORKSPACE',
+            'items'   => [
+                ['label' => 'Dashboard', 'icon' => 'bi-speedometer2',   'href' => APP_URL . '/pages/student/dashboard.php'],
+                ['label' => 'CASPA AI',  'icon' => 'bi-stars',          'href' => APP_URL . '/pages/student/ai.php'],
+            ],
+        ],
+        [
+            'section' => 'ACADEMICS',
+            'items'   => [
+                ['label' => 'Timetable',       'icon' => 'bi-clock',           'href' => APP_URL . '/pages/student/timetable.php'],
+                ['label' => 'Assignments',     'icon' => 'bi-journal-text',    'href' => APP_URL . '/pages/student/assignments.php'],
+                ['label' => 'Exams & Results', 'icon' => 'bi-bar-chart-line',  'href' => APP_URL . '/pages/student/results.php'],
+                ['label' => 'Subjects',        'icon' => 'bi-book-half',       'href' => APP_URL . '/pages/student/subjects.php'],
+                ['label' => 'Attendance',      'icon' => 'bi-calendar-check',  'href' => APP_URL . '/pages/student/attendance.php'],
+            ],
+        ],
+        [
+            'section' => 'OPERATIONS',
+            'items'   => [
+                ['label' => 'Library', 'icon' => 'bi-building-fill', 'href' => APP_URL . '/pages/student/library.php'],
+            ],
+        ],
+        [
+            'section' => 'ENGAGEMENT',
+            'items'   => [
+                ['label' => 'Communication', 'icon' => 'bi-chat-left-text', 'href' => APP_URL . '/pages/student/communication.php', 'badge' => ''],
+                ['label' => 'Notices',       'icon' => 'bi-bell',           'href' => APP_URL . '/pages/student/notices.php'],
+                ['label' => 'My Profile',    'icon' => 'bi-person-lines-fill','href' => APP_URL . '/pages/student/profile.php'],
+            ],
+        ],
     ],
+
     'parent' => [
-        ['label' => 'Dashboard',         'icon' => 'bi-speedometer2',   'href' => APP_URL . '/pages/parent/dashboard.php'],
-        ['label' => 'Child Attendance',  'icon' => 'bi-calendar-check', 'href' => APP_URL . '/pages/parent/attendance.php'],
-        ['label' => 'Child Assignments', 'icon' => 'bi-journal-text',   'href' => APP_URL . '/pages/parent/assignments.php'],
-        ['label' => 'Notices',           'icon' => 'bi-bell',           'href' => APP_URL . '/pages/parent/notices.php'],
+        [
+            'section' => 'WORKSPACE',
+            'items'   => [
+                ['label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'href' => APP_URL . '/pages/parent/dashboard.php'],
+            ],
+        ],
+        [
+            'section' => 'ACADEMICS',
+            'items'   => [
+                ['label' => 'Attendance',           'icon' => 'bi-calendar-check', 'href' => APP_URL . '/pages/parent/attendance.php'],
+                ['label' => 'Assignments',          'icon' => 'bi-journal-text',   'href' => APP_URL . '/pages/parent/assignments.php'],
+                ['label' => 'Results',              'icon' => 'bi-bar-chart-line', 'href' => APP_URL . '/pages/parent/results.php'],
+                ['label' => 'Timetable & Calendar', 'icon' => 'bi-calendar3',      'href' => APP_URL . '/pages/parent/schedule.php'],
+            ],
+        ],
+        [
+            'section' => 'ENGAGEMENT',
+            'items'   => [
+                ['label' => 'Messages', 'icon' => 'bi-chat-dots',     'href' => APP_URL . '/pages/parent/messages.php'],
+                ['label' => 'Notices',  'icon' => 'bi-bell',          'href' => APP_URL . '/pages/parent/notices.php'],
+                ['label' => 'Profile',  'icon' => 'bi-person-circle', 'href' => APP_URL . '/pages/parent/profile.php'],
+            ],
+        ],
+    ],
+
+    'teacher' => [
+        [
+            'section' => 'WORKSPACE',
+            'items'   => [
+                ['label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'href' => APP_URL . '/pages/teacher/dashboard.php'],
+                ['label' => 'My Profile', 'icon' => 'bi-person-badge', 'href' => APP_URL . '/pages/teacher/profile.php'],
+            ],
+        ],
+        [
+            'section' => 'ACADEMICS',
+            'items'   => [
+                ['label' => 'My Classes',   'icon' => 'bi-collection',      'href' => APP_URL . '/pages/teacher/classes.php'],
+                ['label' => 'My Students',  'icon' => 'bi-people',          'href' => APP_URL . '/pages/teacher/students.php'],
+                ['label' => 'Attendance',   'icon' => 'bi-calendar-check',  'href' => APP_URL . '/pages/teacher/attendance.php'],
+                ['label' => 'Timetable',    'icon' => 'bi-clock',           'href' => APP_URL . '/pages/teacher/timetable.php'],
+                ['label' => 'Assignments',  'icon' => 'bi-journal-text',    'href' => APP_URL . '/pages/teacher/assignments.php'],
+                ['label' => 'Marks Entry',  'icon' => 'bi-check2-square',   'href' => APP_URL . '/pages/teacher/marks.php'],
+            ],
+        ],
+        [
+            'section' => 'ENGAGEMENT',
+            'items'   => [
+                ['label' => 'Communication', 'icon' => 'bi-chat-left-text',   'href' => APP_URL . '/pages/teacher/communication.php'],
+                ['label' => 'Announcements', 'icon' => 'bi-megaphone',        'href' => APP_URL . '/pages/shared/announcements.php'],
+                ['label' => 'Salary Slips',  'icon' => 'bi-file-earmark-text','href' => APP_URL . '/pages/shared/payroll.php'],
+            ],
+        ],
+    ],
+
+    'admin' => [
+        [
+            'section' => 'WORKSPACE',
+            'items'   => [
+                ['label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'href' => APP_URL . '/pages/admin/dashboard.php'],
+            ],
+        ],
+        [
+            'section' => 'MANAGEMENT',
+            'items'   => [
+                ['label' => 'Students',   'icon' => 'bi-mortarboard',    'href' => APP_URL . '/pages/admin/students.php'],
+                ['label' => 'Staff',      'icon' => 'bi-people',         'href' => APP_URL . '/pages/admin/staff.php'],
+                ['label' => 'Teachers',   'icon' => 'bi-person-badge',   'href' => APP_URL . '/pages/admin/teachers.php'],
+                ['label' => 'Classes',    'icon' => 'bi-collection',     'href' => APP_URL . '/pages/admin/classes.php'],
+                ['label' => 'Subjects',   'icon' => 'bi-book-half',      'href' => APP_URL . '/pages/admin/subjects.php'],
+                ['label' => 'Admissions', 'icon' => 'bi-person-plus',    'href' => APP_URL . '/pages/principal/admissions.php'],
+            ],
+        ],
+        [
+            'section' => 'ACADEMICS',
+            'items'   => [
+                ['label' => 'Attendance',   'icon' => 'bi-calendar-check', 'href' => APP_URL . '/pages/admin/attendance.php'],
+                ['label' => 'Timetable',    'icon' => 'bi-clock',          'href' => APP_URL . '/pages/principal/timetable.php'],
+                ['label' => 'Examinations', 'icon' => 'bi-bar-chart-line', 'href' => APP_URL . '/pages/principal/exams.php'],
+            ],
+        ],
+        [
+            'section' => 'OPERATIONS',
+            'items'   => [
+                ['label' => 'Finance',         'icon' => 'bi-cash-coin',         'href' => APP_URL . '/pages/admin/finance.php'],
+                ['label' => 'School Calendar', 'icon' => 'bi-calendar3',         'href' => APP_URL . '/pages/admin/calendar.php'],
+                ['label' => 'Announcements',   'icon' => 'bi-megaphone',         'href' => APP_URL . '/pages/admin/announcements.php'],
+                ['label' => 'Salary Slips',    'icon' => 'bi-file-earmark-text', 'href' => APP_URL . '/pages/shared/payroll.php'],
+            ],
+        ],
+    ],
+
+    'principal' => [
+        [
+            'section' => 'WORKSPACE',
+            'items'   => [
+                ['label' => 'Dashboard',    'icon' => 'bi-speedometer2',       'href' => APP_URL . '/pages/principal/dashboard.php'],
+                ['label' => 'Profile',      'icon' => 'bi-person-badge',       'href' => APP_URL . '/pages/principal/profile.php'],
+            ],
+        ],
+        [
+            'section' => 'ACADEMICS',
+            'items'   => [
+                ['label' => 'Timetable',    'icon' => 'bi-clock',              'href' => APP_URL . '/pages/principal/timetable.php'],
+                ['label' => 'Examinations', 'icon' => 'bi-bar-chart-line',     'href' => APP_URL . '/pages/principal/exams.php'],
+                ['label' => 'Approvals',    'icon' => 'bi-check2-circle',      'href' => APP_URL . '/pages/principal/approvals.php'],
+                ['label' => 'Attendance',   'icon' => 'bi-calendar-check',     'href' => APP_URL . '/pages/principal/attendance.php'],
+            ],
+        ],
+        [
+            'section' => 'INSTITUTION',
+            'items'   => [
+                ['label' => 'Students',   'icon' => 'bi-mortarboard', 'href' => APP_URL . '/pages/admin/students.php'],
+                ['label' => 'Staff',      'icon' => 'bi-people',      'href' => APP_URL . '/pages/admin/staff.php'],
+                ['label' => 'Admissions', 'icon' => 'bi-person-plus', 'href' => APP_URL . '/pages/principal/admissions.php'],
+            ],
+        ],
+        [
+            'section' => 'OPERATIONS',
+            'items'   => [
+                ['label' => 'Fees & Accounts', 'icon' => 'bi-cash-coin',           'href' => APP_URL . '/pages/principal/fees.php'],
+                ['label' => 'Reports',         'icon' => 'bi-file-earmark-bar-graph','href' => APP_URL . '/pages/principal/reports.php'],
+                ['label' => 'Announcements',   'icon' => 'bi-megaphone',           'href' => APP_URL . '/pages/principal/announcements.php'],
+                ['label' => 'Salary Slips',    'icon' => 'bi-file-earmark-text',   'href' => APP_URL . '/pages/shared/payroll.php'],
+            ],
+        ],
     ],
 ];
 
-// Determine menu items: page-level override if provided, else from roleMenus
-$menuItems = (isset($sidebarItems) && is_array($sidebarItems)) ? $sidebarItems : ($roleMenus[$userRole] ?? []);
+$menuSections = $roleMenus[$pageRole] ?? $roleMenus[$userRole] ?? [];
 
-// Calculate active state
-$currentScript = basename($_SERVER['SCRIPT_NAME'] ?? '');
-foreach ($menuItems as &$item) {
-    $isActive = false;
-    $itemScript = basename(parse_url($item['href'] ?? '', PHP_URL_PATH) ?? '');
-
-    if (isset($item['active']) && $item['active']) {
-        $isActive = true;
-    } elseif (isset($activeMenu) && strcasecmp((string)$activeMenu, $item['label']) === 0) {
-        $isActive = true;
-    } elseif ($itemScript && $currentScript === $itemScript) {
-        $isActive = true;
-    } elseif (isset($pageTitle) && strcasecmp((string)$pageTitle, $item['label']) === 0) {
-        $isActive = true;
-    }
-
-    $item['active'] = $isActive;
-}
-unset($item);
-
-// Breadcrumbs setup
-if (!isset($breadcrumbs) || !is_array($breadcrumbs)) {
-    $roleName = ucfirst($userRole);
-    $dashboardUrl = APP_URL . '/pages/' . $userRole . '/dashboard.php';
-    if (strcasecmp($rawPageTitle, 'Dashboard') === 0) {
-        $breadcrumbs = [
-            ['label' => 'Home', 'href' => $dashboardUrl],
-            ['label' => $roleName . ' Dashboard', 'href' => ''],
-        ];
-    } else {
-        $breadcrumbs = [
-            ['label' => 'Home', 'href' => $dashboardUrl],
-            ['label' => $roleName, 'href' => $dashboardUrl],
-            ['label' => $rawPageTitle, 'href' => ''],
-        ];
+// ── Student context for sidebar footer ───────────────────────────────────────
+$_studentCtx = null;
+if (in_array($pageRole, ['student'], true)) {
+    try {
+        $_pdo = db();
+        $_sCtx = $_pdo->prepare("
+            SELECT c.name AS class_name, c.section, ay.label AS ay_label
+            FROM   students s
+            JOIN   classes c        ON c.id  = s.class_id
+            JOIN   academic_years ay ON ay.id = c.academic_year_id
+            WHERE  s.user_id = :uid
+            LIMIT  1
+        ");
+        $_sCtx->execute([':uid' => (int)($user['id'] ?? 0)]);
+        $_studentCtx = $_sCtx->fetch();
+    } catch (\Throwable $_e) {
+        $_studentCtx = null;
     }
 }
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="CASPA School OS – role-based school management platform">
-    <title><?= $docTitle ?></title>
+    <meta name="csrf-token" content="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+    <title><?= htmlspecialchars($pageTitle, ENT_QUOTES) ?> — EduNexa</title>
+    <link rel="icon" type="image/png" href="<?= APP_URL ?>/assets/images/edunexa-logo.png">
 
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Bootstrap 5 CSS -->
+    <!-- Bootstrap 5.3.3 -->
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         rel="stylesheet"
@@ -123,203 +245,183 @@ if (!isset($breadcrumbs) || !is_array($breadcrumbs)) {
         crossorigin="anonymous"
     >
 
-    <!-- Bootstrap Icons -->
+    <!-- Bootstrap Icons 1.11.3 -->
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
         rel="stylesheet"
     >
 
     <!-- CASPA App CSS -->
-    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/app.css">
+    <link href="<?= APP_URL ?>/assets/css/app.css" rel="stylesheet">
+
+    <!-- Global App Configuration -->
+    <script>
+        window.APP_URL = <?= json_encode(rtrim(APP_URL, '/'), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+        var APP_URL = window.APP_URL;
+    </script>
 </head>
-<body class="caspa-body">
+<body>
 
-<!-- ===================== TOP NAV ===================== -->
-<nav class="navbar navbar-expand caspa-navbar" id="topNav">
-    <div class="container-fluid px-2 px-lg-3">
-        <!-- Left: Sidebar toggles & Brand & Page Title -->
-        <div class="d-flex align-items-center gap-2">
-            <?php if ($user): ?>
-            <!-- Mobile Offcanvas Toggler (< lg) -->
-            <button
-                class="btn btn-link text-white p-1 d-lg-none"
-                type="button"
-                data-bs-toggle="offcanvas"
-                data-bs-target="#sidebarOffcanvas"
-                aria-controls="sidebarOffcanvas"
-                aria-label="Toggle navigation menu"
-            >
-                <i class="bi bi-list fs-4"></i>
-            </button>
+<div class="caspa-wrapper">
 
-            <!-- Desktop Sidebar Collapse Toggle (>= lg) -->
-            <button
-                class="btn btn-link text-white p-1 d-none d-lg-inline-flex"
-                id="sidebarToggleBtn"
-                type="button"
-                aria-label="Toggle sidebar collapse"
-                title="Toggle sidebar"
-            >
-                <i class="bi bi-list fs-4"></i>
-            </button>
-            <?php endif; ?>
+<!-- ===================== SIDEBAR ===================== -->
+<nav id="sidebarOffcanvas" class="caspa-sidebar" aria-label="Main navigation">
 
-            <!-- Brand -->
-            <a class="navbar-brand caspa-brand me-1 me-md-2" href="<?= APP_URL ?>">
-                <span class="brand-icon">🎓</span>
-                <span class="brand-text d-none d-sm-inline">CASPA <span class="brand-accent">School OS</span></span>
-            </a>
-
-            <!-- Page title in top bar -->
-            <span class="vr mx-2 text-white-50 d-none d-md-inline-block" style="height: 1.5rem;"></span>
-            <span class="topbar-page-title text-white fw-semibold d-none d-md-inline-block text-truncate" style="max-width: 260px;">
-                <?= $pageTitleHtml ?>
-            </span>
+    <!-- Brand -->
+    <div class="caspa-sidebar-brand">
+        <div class="caspa-sidebar-logo">
+            <img src="<?= APP_URL ?>/assets/images/edunexa-logo.png" alt="EduNexa Logo" class="caspa-brand-img">
         </div>
-
-        <!-- Right: Actions, CASPA AI button, User & Logout -->
-        <div class="d-flex align-items-center gap-2 gap-sm-3 ms-auto">
-            <!-- CASPA AI Button (Purple) -->
-            <button
-                type="button"
-                class="btn btn-caspa-ai btn-sm d-flex align-items-center gap-1 shadow-sm px-2 px-sm-3"
-                data-bs-toggle="offcanvas"
-                data-bs-target="#caspaAiDrawer"
-                aria-controls="caspaAiDrawer"
-                aria-label="Open CASPA AI Assistant"
-            >
-                <i class="bi bi-stars"></i>
-                <span class="fw-semibold">CASPA AI</span>
-            </button>
-
-            <?php if ($user): ?>
-            <!-- Role Badge -->
-            <span class="caspa-role-badge d-none d-sm-inline-block">
-                <?= htmlspecialchars(ucfirst($user['role']), ENT_QUOTES) ?>
-            </span>
-
-            <!-- User dropdown -->
-            <div class="dropdown">
-                <button
-                    class="btn btn-link dropdown-toggle caspa-user-menu text-decoration-none d-flex align-items-center gap-2 p-1"
-                    type="button"
-                    id="userDropdown"
-                    data-bs-toggle="dropdown"
-                    aria-expanded="false"
-                >
-                    <i class="bi bi-person-circle fs-5"></i>
-                    <span class="d-none d-md-inline text-white fw-medium"><?= htmlspecialchars($user['name'], ENT_QUOTES) ?></span>
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="userDropdown">
-                    <li class="px-3 py-2 d-md-none border-bottom">
-                        <div class="fw-semibold"><?= htmlspecialchars($user['name'], ENT_QUOTES) ?></div>
-                        <div class="small text-muted"><?= htmlspecialchars(ucfirst($user['role']), ENT_QUOTES) ?></div>
-                    </li>
-                    <li>
-                        <a class="dropdown-item text-danger d-flex align-items-center gap-2" href="<?= APP_URL ?>/api/auth/logout.php" id="logoutLink">
-                            <i class="bi bi-box-arrow-right"></i>
-                            <span>Log Out</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-            <?php else: ?>
-            <a class="btn btn-caspa-primary btn-sm" href="<?= APP_URL ?>/index.php">Sign In</a>
-            <?php endif; ?>
-        </div>
-    </div>
-</nav>
-
-<!-- ===================== CASPA AI DRAWER ===================== -->
-<div class="offcanvas offcanvas-end caspa-ai-drawer" tabindex="-1" id="caspaAiDrawer" aria-labelledby="caspaAiDrawerLabel">
-    <div class="offcanvas-header">
-        <h5 class="offcanvas-title d-flex align-items-center text-white gap-2 mb-0" id="caspaAiDrawerLabel">
-            <i class="bi bi-stars"></i>
-            <span>CASPA AI Assistant</span>
-        </h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-    </div>
-    <div class="offcanvas-body d-flex flex-column justify-content-center align-items-center text-center p-4">
-        <div class="ai-avatar-bubble mb-3">
-            <i class="bi bi-stars fs-1" style="color: var(--color-purple);"></i>
-        </div>
-        <h4 class="fw-bold mb-1" style="color: var(--color-navy);">CASPA AI</h4>
-        <span class="badge mb-3 px-3 py-2 text-white" style="background-color: var(--color-purple); font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase;">
-            Preview
-        </span>
-        <div class="alert alert-light border w-100 py-3 mb-3 text-secondary">
-            <p class="mb-0 fw-semibold">CASPA AI integration coming soon</p>
-        </div>
-        <p class="text-muted small mb-4">
-            AI-powered school analytics, personalized student learning interventions, automated lesson planning, and attendance pattern insights will be available here.
-        </p>
-        <button type="button" class="btn btn-sm btn-outline-secondary px-4" data-bs-dismiss="offcanvas">
-            Close
+        <span class="caspa-sidebar-appname">EduNexa</span>
+        <button type="button" class="caspa-sidebar-close d-lg-none" data-bs-dismiss="offcanvas" aria-label="Close sidebar">
+            <i class="bi bi-x-lg"></i>
         </button>
     </div>
-</div>
 
-<!-- ===================== TOAST CONTAINER ===================== -->
-<div id="toastContainer" class="toast-container position-fixed top-0 end-0 p-3" style="z-index:1100;" aria-live="polite" aria-atomic="true"></div>
-
-<!-- ===================== MAIN WRAPPER ===================== -->
-<div class="caspa-wrapper">
-<?php if ($user): ?>
-<!-- Left Sidebar (Collapsible on Desktop, Offcanvas on Mobile) -->
-<aside class="offcanvas-lg offcanvas-start caspa-sidebar" tabindex="-1" id="sidebarOffcanvas" aria-labelledby="sidebarOffcanvasLabel">
-    <!-- Header for Mobile Offcanvas -->
-    <div class="offcanvas-header d-lg-none border-bottom border-white-10 text-white p-3">
-        <h5 class="offcanvas-title d-flex align-items-center gap-2 text-white mb-0" id="sidebarOffcanvasLabel">
-            <span>🎓</span>
-            <span>CASPA <span class="brand-accent">School OS</span></span>
-        </h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebarOffcanvas" aria-label="Close"></button>
+    <!-- Nav sections -->
+    <div class="caspa-sidebar-nav">
+        <?php foreach ($menuSections as $section): ?>
+        <div class="caspa-nav-section">
+            <span class="caspa-nav-section-label"><?= htmlspecialchars($section['section'], ENT_QUOTES) ?></span>
+            <?php foreach ($section['items'] as $item):
+                $isActive = ($activeMenu === $item['label']);
+                $isSoon   = !empty($item['soon']);
+            ?>
+            <a
+                href="<?= $isSoon ? '#' : htmlspecialchars($item['href'], ENT_QUOTES) ?>"
+                class="caspa-nav-link<?= $isActive ? ' active' : '' ?><?= $isSoon ? ' caspa-nav-soon' : '' ?>"
+                <?= $isSoon ? 'tabindex="-1" aria-disabled="true"' : '' ?>
+            >
+                <i class="bi <?= htmlspecialchars($item['icon'], ENT_QUOTES) ?> caspa-nav-icon"></i>
+                <span class="caspa-nav-label"><?= htmlspecialchars($item['label'], ENT_QUOTES) ?></span>
+                <?php if ($isSoon): ?>
+                    <span class="caspa-soon-badge">SOON</span>
+                <?php elseif (!empty($item['badge'])): ?>
+                    <span class="caspa-nav-badge"><?= htmlspecialchars($item['badge'], ENT_QUOTES) ?></span>
+                <?php endif; ?>
+            </a>
+            <?php endforeach; ?>
+        </div>
+        <?php endforeach; ?>
     </div>
 
-    <!-- Sidebar Body -->
-    <div class="offcanvas-body p-0 d-flex flex-column h-100">
-        <nav class="sidebar-nav flex-grow-1 py-3" aria-label="Sidebar navigation">
-            <ul class="nav flex-column" id="sidebarMenu">
-                <?php foreach ($menuItems as $item): ?>
-                <li class="nav-item">
-                    <a
-                        href="<?= htmlspecialchars($item['href'], ENT_QUOTES) ?>"
-                        class="nav-link sidebar-link <?= $item['active'] ? 'active' : '' ?>"
-                        <?= $item['active'] ? 'aria-current="page"' : '' ?>
-                    >
-                        <i class="bi <?= htmlspecialchars($item['icon'], ENT_QUOTES) ?> me-2"></i>
-                        <span><?= htmlspecialchars($item['label'], ENT_QUOTES) ?></span>
-                    </a>
-                </li>
-                <?php endforeach; ?>
-            </ul>
-        </nav>
-
-        <!-- Sidebar Bottom Logout Link -->
-        <div class="p-3 border-top border-white-10 mt-auto">
-            <a href="<?= APP_URL ?>/api/auth/logout.php" class="nav-link sidebar-link text-danger-subtle">
-                <i class="bi bi-box-arrow-right me-2"></i>
-                <span>Log Out</span>
-            </a>
+    <!-- Sidebar footer: user info -->
+    <div class="caspa-sidebar-footer">
+        <div class="caspa-sidebar-user">
+            <div class="caspa-sidebar-avatar"><?= htmlspecialchars($_initials, ENT_QUOTES) ?></div>
+            <div class="caspa-sidebar-user-info">
+                <div class="caspa-sidebar-user-name"><?= htmlspecialchars($userName, ENT_QUOTES) ?></div>
+                <?php if ($_studentCtx): ?>
+                    <div class="caspa-sidebar-user-meta">
+                        <?= htmlspecialchars('Grade ' . $studentCtx_class = $studentCtx_section = '', ENT_QUOTES) ?>
+                        <?php
+                            $grade   = htmlspecialchars($_studentCtx['class_name'] ?? '', ENT_QUOTES);
+                            $section = htmlspecialchars($_studentCtx['section'] ?? '', ENT_QUOTES);
+                            $ay      = htmlspecialchars($_studentCtx['ay_label'] ?? '', ENT_QUOTES);
+                            echo htmlspecialchars($_studentCtx['class_name'] . ' · Section ' . $_studentCtx['section'], ENT_QUOTES);
+                        ?>
+                    </div>
+                    <div class="caspa-sidebar-privilege">
+                        <i class="bi bi-shield-lock-fill"></i>
+                        Least-privilege access active<?= $ay ? ' · ' . $ay : '' ?>
+                    </div>
+                <?php else: ?>
+                    <div class="caspa-sidebar-user-meta text-capitalize"><?= htmlspecialchars($pageRole, ENT_QUOTES) ?></div>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
-</aside>
+
+</nav>
+
+<!-- ===================== TOPNAV ===================== -->
+<header class="caspa-topnav">
+    <!-- Mobile menu button -->
+    <button type="button" class="btn caspa-topnav-menu-btn d-lg-none me-1"
+            id="mobileSidebarBtn"
+            data-bs-toggle="offcanvas" data-bs-target="#sidebarOffcanvas"
+            aria-controls="sidebarOffcanvas" aria-label="Open navigation menu">
+        <i class="bi bi-list fs-5"></i>
+    </button>
+
+    <a href="<?= APP_URL ?>/index.php" class="d-lg-none d-inline-flex align-items-center me-2 text-decoration-none" aria-label="EduNexa Home">
+        <img src="<?= APP_URL ?>/assets/images/edunexa-logo.png" alt="EduNexa" class="caspa-topnav-brand-img">
+    </a>
+
+    <!-- Desktop sidebar toggle -->
+    <button type="button" id="sidebarToggleBtn" class="btn caspa-topnav-menu-btn d-none d-lg-flex me-3" aria-label="Toggle sidebar">
+        <i class="bi bi-layout-sidebar fs-5"></i>
+    </button>
+
+    <!-- Search -->
+    <div class="caspa-topnav-search">
+        <i class="bi bi-search caspa-topnav-search-icon"></i>
+        <input type="text" class="caspa-topnav-search-input" placeholder="Search…" aria-label="Search">
+    </div>
+
+    <div class="caspa-topnav-right">
+        <!-- Campus chip -->
+        <div class="caspa-campus-chip d-none d-md-flex">
+            <i class="bi bi-geo-alt-fill"></i>
+            <span>Main Campus</span>
+        </div>
+
+        <!-- Notifications -->
+        <button class="caspa-topnav-icon-btn" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+        </button>
+
+        <!-- User avatar dropdown -->
+        <div class="dropdown">
+            <button class="caspa-topnav-avatar-btn dropdown-toggle" data-bs-toggle="dropdown"
+                    aria-expanded="false" aria-label="Account menu">
+                <div class="caspa-topnav-avatar"><?= htmlspecialchars($_initials, ENT_QUOTES) ?></div>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border mt-1" style="min-width: 200px;">
+                <li>
+                    <div class="dropdown-header py-2">
+                        <div class="fw-semibold text-navy text-truncate"><?= htmlspecialchars($userName, ENT_QUOTES) ?></div>
+                        <div class="small text-muted text-truncate"><?= htmlspecialchars($userEmail, ENT_QUOTES) ?></div>
+                    </div>
+                </li>
+                <li><hr class="dropdown-divider my-1"></li>
+                <?php if ($pageRole === 'student'): ?>
+                <li><a class="dropdown-item" href="<?= APP_URL ?>/pages/student/profile.php">
+                    <i class="bi bi-person me-2 text-muted"></i>My Profile
+                </a></li>
+                <li><hr class="dropdown-divider my-1"></li>
+                <?php endif; ?>
+                <li><a class="dropdown-item text-danger" href="<?= APP_URL ?>/logout.php">
+                    <i class="bi bi-box-arrow-right me-2"></i>Sign out
+                </a></li>
+            </ul>
+        </div>
+    </div>
+</header>
+
+<!-- ===================== BREADCRUMBS ===================== -->
+<?php if (!empty($breadcrumbs)): ?>
+<div class="caspa-breadcrumb-bar">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-0">
+            <?php foreach ($breadcrumbs as $i => $crumb): ?>
+            <?php if ($i < count($breadcrumbs) - 1 && !empty($crumb['href'])): ?>
+            <li class="breadcrumb-item">
+                <a href="<?= htmlspecialchars($crumb['href'], ENT_QUOTES) ?>" class="text-decoration-none">
+                    <?= htmlspecialchars($crumb['label'], ENT_QUOTES) ?>
+                </a>
+            </li>
+            <?php else: ?>
+            <li class="breadcrumb-item active" aria-current="page">
+                <?= htmlspecialchars($crumb['label'], ENT_QUOTES) ?>
+            </li>
+            <?php endif; ?>
+            <?php endforeach; ?>
+        </ol>
+    </nav>
+</div>
 <?php endif; ?>
 
-<!-- Page content -->
-<main class="caspa-main" id="mainContent">
-    <div class="container-fluid py-3 py-md-4">
-        <!-- Breadcrumbs -->
-        <?php if (!empty($breadcrumbs)): ?>
-        <nav aria-label="breadcrumb" class="mb-3">
-            <ol class="breadcrumb caspa-breadcrumb-nav mb-0">
-                <?php foreach ($breadcrumbs as $idx => $bc): ?>
-                    <?php if (!empty($bc['href']) && $idx < count($breadcrumbs) - 1): ?>
-                        <li class="breadcrumb-item"><a href="<?= htmlspecialchars($bc['href'], ENT_QUOTES) ?>"><?= htmlspecialchars($bc['label'], ENT_QUOTES) ?></a></li>
-                    <?php else: ?>
-                        <li class="breadcrumb-item active" aria-current="page"><?= htmlspecialchars($bc['label'], ENT_QUOTES) ?></li>
-                    <?php endif; ?>
-                <?php endforeach; ?>
-            </ol>
-        </nav>
-        <?php endif; ?>
+<!-- ===================== MAIN CONTENT ===================== -->
+<main id="mainContent" class="caspa-main">
+    <div class="container-fluid py-4">

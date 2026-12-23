@@ -19,9 +19,10 @@ if (!isset($pageRole) || !in_array($pageRole, ['student', 'parent'], true)) {
     exit('Forbidden');
 }
 
-$user      = current_user();
-$pageTitle = $pageRole === 'parent' ? 'Child Attendance' : 'Attendance';
-$isParent  = ($pageRole === 'parent');
+$user       = current_user();
+$pageTitle  = $pageRole === 'parent' ? 'Child Attendance' : 'Attendance';
+$activeMenu = 'Attendance';
+$isParent   = ($pageRole === 'parent');
 
 require_once ROOT . '/includes/layout_header.php';
 ?>

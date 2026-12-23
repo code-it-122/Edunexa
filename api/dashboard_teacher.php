@@ -62,13 +62,12 @@ $subjectsSt = $pdo->prepare("
     WHERE cs.class_id = :cid AND cs.teacher_id = :uid
     ORDER BY s.name ASC
 ");
+require_once ROOT . '/includes/attendance_helper.php';
 $attendanceSt = $pdo->prepare("
-    SELECT COUNT(DISTINCT a.student_id) as marked_students
-    FROM attendance a
-    JOIN class_subjects cs ON cs.id = a.class_subject_id
-    WHERE cs.class_id = :cid
-      AND cs.teacher_id = :uid
-      AND a.date = :today
+    SELECT COUNT(DISTINCT sa.student_id) as marked_students
+    FROM student_attendance sa
+    WHERE sa.class_id = :cid
+      AND sa.attendance_date = :today
 ");
 
 foreach ($rawClasses as $c) {
@@ -83,8 +82,8 @@ foreach ($rawClasses as $c) {
     $subjectsSt->execute([':cid' => $cid, ':uid' => $uid]);
     $subjects = $subjectsSt->fetchAll();
 
-    // Attendance marked today for this teacher's class
-    $attendanceSt->execute([':cid' => $cid, ':uid' => $uid, ':today' => $today]);
+    // Attendance marked today for this teacher's class (from student_attendance)
+    $attendanceSt->execute([':cid' => $cid, ':today' => $today]);
     $markedStudentsCount = (int) $attendanceSt->fetchColumn();
 
     $isMarked = ($markedStudentsCount > 0);

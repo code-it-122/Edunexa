@@ -37,41 +37,17 @@ $pdo   = db();
 $today = date('Y-m-d');
 
 // ── 1. Headcounts ────────────────────────────────────────────────────────────
-$totalStudents = (int) $pdo->query("SELECT COUNT(*) FROM students")->fetchColumn();
-$totalTeachers = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'teacher' AND is_active = 1")->fetchColumn();
+$totalStudents = (int) $pdo->query("SELECT COUNT(*) FROM students WHERE (status IS NULL OR status = 'active') AND is_demo_extra = 0")->fetchColumn();
+$totalTeachers = (int) $pdo->query("SELECT COUNT(*) FROM staff_profiles WHERE status = 'active'")->fetchColumn();
 $totalClasses  = (int) $pdo->query("SELECT COUNT(*) FROM classes")->fetchColumn();
 
-// ── 2. Attendance for the last 7 days (including today) ─────────────────────
-$from = date('Y-m-d', strtotime('-6 days'));
-$st = $pdo->prepare("
-    SELECT date,
-           COUNT(*) AS records,
-           SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present
-    FROM attendance
-    WHERE date BETWEEN :from AND :to
-    GROUP BY date
-");
-$st->execute([':from' => $from, ':to' => $today]);
-$byDate = [];
-foreach ($st->fetchAll() as $r) {
-    $byDate[$r['date']] = ['records' => (int) $r['records'], 'present' => (int) $r['present']];
-}
+// ── 2. Attendance for the last 7 days (authoritative student_attendance) ───
+require_once ROOT . '/includes/attendance_helper.php';
+$from     = date('Y-m-d', strtotime('-6 days'));
+$trend    = att_daily_trend($pdo, $from, $today);
+$todayRow = $trend[count($trend) - 1];
 
-$trend = [];
-for ($i = 6; $i >= 0; $i--) {
-    $d       = date('Y-m-d', strtotime("-{$i} days"));
-    $records = $byDate[$d]['records'] ?? 0;
-    $present = $byDate[$d]['present'] ?? 0;
-    $trend[] = [
-        'date'    => $d,
-        'records' => $records,
-        'present' => $present,
-        'rate'    => $records > 0 ? round(($present / $records) * 100, 1) : null, // null = nothing marked
-    ];
-}
-$todayRow = $trend[6];
-
-// ── 3. Periods (class+subject) with a teacher but no attendance today ───────
+// ── 3. Periods (class+subject) with a teacher but no class attendance today ─
 $st = $pdo->prepare("
     SELECT cs.id AS class_subject_id,
            c.name AS class_name, c.section AS class_section,
@@ -82,8 +58,8 @@ $st = $pdo->prepare("
     JOIN subjects s ON s.id = cs.subject_id
     JOIN users    u ON u.id = cs.teacher_id
     WHERE NOT EXISTS (
-        SELECT 1 FROM attendance a
-        WHERE a.class_subject_id = cs.id AND a.date = :today
+        SELECT 1 FROM student_attendance sa
+        WHERE sa.class_id = cs.class_id AND sa.attendance_date = :today
     )
     ORDER BY c.name, c.section, s.name
 ");

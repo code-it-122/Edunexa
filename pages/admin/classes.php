@@ -3,7 +3,7 @@
  * CASPA School OS – pages/admin/classes.php
  *
  * Classes List & Management
- * Access: Admin (manage), Principal & Teachers (read-only for assigned classes).
+ * Access: Admin (manage), Teachers (read-only for assigned classes).
  */
 
 declare(strict_types=1);
@@ -16,12 +16,13 @@ require_once ROOT . '/includes/auth.php';
 require_once ROOT . '/includes/db.php';
 
 session_boot();
-require_role(['admin', 'principal', 'teacher']);
+require_role(['admin', 'teacher']);
 
 $user      = current_user();
 $pageTitle = 'Classes';
 $pageRole  = $user['role'];
 $isAdmin   = ($user['role'] === 'admin');
+$activeMenu = 'Classes';
 
 require_once ROOT . '/includes/layout_header.php';
 ?>

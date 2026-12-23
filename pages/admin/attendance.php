@@ -15,5 +15,6 @@ require_once ROOT . '/includes/db.php';
 session_boot();
 require_role('admin');
 
-$pageTitle = 'Attendance Overview';
+$pageTitle  = 'Attendance Overview';
+$activeMenu = 'Attendance';
 require_once ROOT . '/pages/shared/attendance_overview.php';

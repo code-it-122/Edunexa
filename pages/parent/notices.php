@@ -15,5 +15,6 @@ require_once ROOT . '/includes/db.php';
 session_boot();
 require_role('parent');
 
-$pageTitle = 'Notices';
+$pageTitle  = 'Notices';
+$activeMenu = 'Notices';
 require_once ROOT . '/pages/shared/announcements.php';

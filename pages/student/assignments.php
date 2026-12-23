@@ -228,9 +228,9 @@ $(function () {
             let dueBadge = '';
 
             if (isOverdue) {
-                borderStyle = 'border: 2px solid var(--color-warning); background-color: #FFFDF8;';
+                borderStyle = 'border: 2px solid var(--color-warning); background-color: var(--color-surface-warm);';
                 headerBadge = `
-                    <span class="badge" style="background-color: var(--color-warning); color: #fff;">
+                    <span class="badge" style="background-color: var(--color-warning); color: var(--color-white);">
                         <i class="bi bi-exclamation-triangle-fill me-1"></i> Overdue
                     </span>`;
                 dueBadge = `
@@ -238,7 +238,7 @@ $(function () {
                         <i class="bi bi-clock-history me-1"></i> Due ${formatDate(item.due_date)}
                     </span>`;
             } else if (isDueToday) {
-                borderStyle = 'border: 1px solid var(--color-sky); background-color: #F8FAFF;';
+                borderStyle = 'border: 1px solid var(--color-sky); background-color: var(--color-surface-sky);';
                 headerBadge = `
                     <span class="badge bg-primary text-white">
                         <i class="bi bi-alarm me-1"></i> Due Today

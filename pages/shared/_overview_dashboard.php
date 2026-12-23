@@ -21,6 +21,7 @@ if (!isset($pageRole) || !in_array($pageRole, ['principal', 'admin'], true)) {
 
 $user       = current_user();
 $pageTitle  = 'Dashboard';
+$activeMenu = 'Dashboard';
 $isPrincipal = ($pageRole === 'principal');
 $heading    = $isPrincipal ? 'Principal Dashboard' : 'Admin Dashboard';
 $subtitle   = $isPrincipal
@@ -74,12 +75,12 @@ require_once ROOT . '/includes/layout_header.php';
             </div>
         </div>
         <div class="col-12 col-sm-6 col-xl-4">
-            <a href="<?= $classesUrl ?>" class="text-decoration-none">
+            <?php if (!$isPrincipal): ?><a href="<?= $classesUrl ?>" class="text-decoration-none"><?php endif; ?>
                 <div class="caspa-stat-card h-100">
                     <div class="caspa-stat-icon" style="background-color: rgba(59, 130, 246, 0.12); color: var(--color-sky);"><i class="bi bi-building"></i></div>
                     <div><div class="caspa-stat-value" id="kpiClasses">&mdash;</div><div class="caspa-stat-label">Classes</div></div>
                 </div>
-            </a>
+            <?php if (!$isPrincipal): ?></a><?php endif; ?>
         </div>
         <div class="col-12 col-sm-6 col-xl-4">
             <a href="<?= $attendUrl ?>" class="text-decoration-none">
@@ -97,12 +98,14 @@ require_once ROOT . '/includes/layout_header.php';
                 </div>
             </a>
         </div>
+        <?php if (!$isPrincipal): ?>
         <div class="col-12 col-sm-6 col-xl-4">
             <div class="caspa-stat-card h-100">
-                <div class="caspa-stat-icon" style="background-color: rgba(91, 63, 163, 0.12); color: var(--color-purple);"><i class="bi bi-journal-bookmark-fill"></i></div>
+                <div class="caspa-stat-icon" style="background-color: var(--color-purple-soft); color: var(--color-purple);"><i class="bi bi-journal-bookmark-fill"></i></div>
                 <div><div class="caspa-stat-value" id="kpiAssignments">&mdash;</div><div class="caspa-stat-label">Assignments (Last 7 Days)</div></div>
             </div>
         </div>
+        <?php endif; ?>
     </div>
 
     <div class="row g-4 mb-4">
@@ -204,6 +207,7 @@ $(function () {
             ? 'Attendance rate = present records ÷ all records. Days with no bar have no attendance marked.'
             : 'No attendance has been marked in the last 7 days.');
 
+        const _rootCss = getComputedStyle(document.documentElement);
         if (chart) chart.destroy();
         chart = new Chart(document.getElementById('trendChart'), {
             type: 'bar',
@@ -212,7 +216,7 @@ $(function () {
                 datasets: [{
                     label: 'Attendance %',
                     data: values,
-                    backgroundColor: '#176B87',
+                    backgroundColor: _rootCss.getPropertyValue('--color-teal').trim(),
                     borderRadius: 6,
                     maxBarThickness: 44
                 }]
@@ -232,7 +236,7 @@ $(function () {
                     }
                 },
                 scales: {
-                    y: { min: 0, max: 100, ticks: { callback: v => v + '%' }, grid: { color: '#E2E8F0' } },
+                    y: { min: 0, max: 100, ticks: { callback: v => v + '%' }, grid: { color: _rootCss.getPropertyValue('--color-border-light').trim() } },
                     x: { grid: { display: false } }
                 }
             }

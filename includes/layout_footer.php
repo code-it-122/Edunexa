@@ -34,7 +34,8 @@ declare(strict_types=1);
     crossorigin="anonymous"
 ></script>
 
-<!-- CASPA JS -->
+<!-- CASPA JS (APP_URL must exist before api.js so API calls work when the app lives in a sub-folder like /Edunexa) -->
+<script>var APP_URL = window.APP_URL || <?= json_encode(rtrim(APP_URL, '/'), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <script src="<?= APP_URL ?>/assets/js/ui.js"></script>
 <script src="<?= APP_URL ?>/assets/js/api.js"></script>
 
@@ -58,6 +59,23 @@ $(function () {
         const isCollapsed = $sidebar.hasClass('collapsed');
         localStorage.setItem(storageKey, isCollapsed ? '1' : '0');
     });
+
+    // Mobile drawer toggle (<992px)
+    let $backdrop = $('.caspa-sidebar-backdrop');
+    if (!$backdrop.length) {
+        $backdrop = $('<div class="caspa-sidebar-backdrop" aria-hidden="true"></div>').appendTo('body');
+    }
+    function closeMobileSidebar() {
+        $sidebar.removeClass('show');
+        $backdrop.removeClass('show');
+    }
+    $('#mobileSidebarBtn').on('click', function (e) {
+        e.preventDefault();
+        $sidebar.addClass('show');
+        $backdrop.addClass('show');
+    });
+    $('.caspa-sidebar-close').on('click', closeMobileSidebar);
+    $backdrop.on('click', closeMobileSidebar);
 });
 </script>
 

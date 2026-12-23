@@ -26,7 +26,8 @@ if ($user) {
     ];
     header('Location: ' . APP_URL . ($map[$user['role']] ?? '/pages/login.php'));
 } else {
-    header('Location: ' . APP_URL . '/pages/login.php');
+    $qs = !empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
+    header('Location: ' . APP_URL . '/pages/login.php' . $qs);
 }
 
 exit;

@@ -46,25 +46,32 @@ function json_fail(string $error, int $status = 422): never
  * Calls json_fail(422) automatically if validation fails.
  *
  * Rules per field (pipe-separated):
- *   required   – must be present and non-empty
- *   email      – must be a valid email address
- *   int        – must be numeric
- *   min:N      – string length >= N
- *   max:N      – string length <= N
- *   in:a,b,c   – value must be one of listed options
+ *   required            – must be present and non-empty
+ *   email               – must be a valid email address
+ *   int                 – must be numeric
+ *   min:N               – string length >= N
+ *   max:N               – string length <= N
+ *   in:a,b,c            – value must be one of listed options
+ *   date                – must be a real calendar date (YYYY-MM-DD)
+ *   past_date           – must be a real calendar date not in the future
+ *   phone               – must be a valid phone number (7–20 chars, >=7 digits)
+ *   exists:table.column – value must exist in table.column
  *
- * @param array<string, string> $rules   ['field' => 'required|email|min:6']
- * @return array<string, string>         Trimmed & validated POST values
+ * @param array<string, string>      $rules   ['field' => 'required|email|min:6']
+ * @param array<string, mixed>|null  $source  Optional input source (defaults to $_POST)
+ * @return array<string, string>              Trimmed & validated values
  */
-function validate_input(array $rules): array
+function validate_input(array $rules, ?array $source = null): array
 {
+    $input  = $source ?? $_POST;
     $values = [];
     $errors = [];
 
     foreach ($rules as $field => $ruleStr) {
         $fieldRules = explode('|', $ruleStr);
-        $raw        = $_POST[$field] ?? '';
+        $raw        = $input[$field] ?? '';
         $value      = trim((string) $raw);
+        $label      = ucfirst(str_replace('_', ' ', $field));
 
         foreach ($fieldRules as $rule) {
             [$ruleName, $param] = array_pad(explode(':', $rule, 2), 2, null);
@@ -72,38 +79,80 @@ function validate_input(array $rules): array
             switch ($ruleName) {
                 case 'required':
                     if ($value === '') {
-                        $errors[$field] = ucfirst($field) . ' is required.';
+                        $errors[$field] = "{$label} is required.";
                     }
                     break;
 
                 case 'email':
                     if ($value !== '' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
-                        $errors[$field] = ucfirst($field) . ' must be a valid email address.';
+                        $errors[$field] = "{$label} must be a valid email address.";
                     }
                     break;
 
                 case 'int':
                     if ($value !== '' && !ctype_digit($value)) {
-                        $errors[$field] = ucfirst($field) . ' must be an integer.';
+                        $errors[$field] = "{$label} must be an integer.";
                     }
                     break;
 
                 case 'min':
                     if ($value !== '' && mb_strlen($value) < (int) $param) {
-                        $errors[$field] = ucfirst($field) . " must be at least {$param} characters.";
+                        $errors[$field] = "{$label} must be at least {$param} characters.";
                     }
                     break;
 
                 case 'max':
                     if ($value !== '' && mb_strlen($value) > (int) $param) {
-                        $errors[$field] = ucfirst($field) . " must be at most {$param} characters.";
+                        $errors[$field] = "{$label} must be at most {$param} characters.";
                     }
                     break;
 
                 case 'in':
                     $allowed = explode(',', (string) $param);
                     if ($value !== '' && !in_array($value, $allowed, true)) {
-                        $errors[$field] = ucfirst($field) . ' has an invalid value.';
+                        $errors[$field] = "{$label} has an invalid value.";
+                    }
+                    break;
+
+                case 'date':
+                case 'past_date':
+                    if ($value !== '') {
+                        $dt   = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+                        $errs = DateTimeImmutable::getLastErrors();
+                        $hasErr = is_array($errs) && ($errs['warning_count'] > 0 || $errs['error_count'] > 0);
+                        if (!$dt || $hasErr || $dt->format('Y-m-d') !== $value) {
+                            $errors[$field] = "{$label} must be a valid calendar date (YYYY-MM-DD).";
+                        } elseif ($ruleName === 'past_date' && $dt > new DateTimeImmutable('today')) {
+                            $errors[$field] = "{$label} cannot be in the future.";
+                        }
+                    }
+                    break;
+
+                case 'phone':
+                    if ($value !== '') {
+                        $digits = preg_replace('/\D/', '', $value);
+                        if (!preg_match('/^\+?[0-9\s\-().]{7,20}$/', $value) || strlen((string) $digits) < 7) {
+                            $errors[$field] = "{$label} must be a valid phone number.";
+                        }
+                    }
+                    break;
+
+                case 'exists':
+                    if ($value !== '') {
+                        $parts = explode('.', (string) $param, 2);
+                        if (count($parts) !== 2
+                            || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $parts[0])
+                            || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $parts[1])) {
+                            $errors[$field] = "{$label} validation rule is invalid.";
+                            break;
+                        }
+                        [$tbl, $col] = $parts;
+                        require_once __DIR__ . '/db.php';
+                        $st = db()->prepare("SELECT 1 FROM `{$tbl}` WHERE `{$col}` = :val LIMIT 1");
+                        $st->execute([':val' => $value]);
+                        if (!$st->fetchColumn()) {
+                            $errors[$field] = "{$label} references a record that does not exist.";
+                        }
                     }
                     break;
             }

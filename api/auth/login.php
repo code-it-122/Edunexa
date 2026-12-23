@@ -26,24 +26,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_fail('Method not allowed.', 405);
 }
 
-// ── Throttle check ──────────────────────────────────────────────────────────
-$attempts  = $_SESSION['login_attempts']  ?? 0;
-$lockedAt  = $_SESSION['login_locked_at'] ?? 0;
-$lockSecs  = 30;
-$maxTries  = 5;
-
-if ($attempts >= $maxTries) {
-    $elapsed = time() - $lockedAt;
-    if ($elapsed < $lockSecs) {
-        $wait = $lockSecs - $elapsed;
-        json_fail("Too many failed attempts. Please wait {$wait} second(s).", 429);
-    }
-    // Lock expired – reset counters
-    $_SESSION['login_attempts']  = 0;
-    $_SESSION['login_locked_at'] = 0;
-    $attempts = 0;
-}
-
 // ── Validate input ──────────────────────────────────────────────────────────
 $fields = validate_input([
     'email'    => 'required|email',
@@ -52,10 +34,27 @@ $fields = validate_input([
 
 $email    = strtolower($fields['email']);
 $password = $fields['password'];
+$ip       = substr((string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
+$pdo      = db();
+
+// ── DB-backed Throttle check (email + IP: 5 failed attempts per 15 minutes) ─
+$maxTries   = 5;
+$windowMins = 15;
+$thSt = $pdo->prepare("
+    SELECT COUNT(*) AS cnt
+    FROM login_attempts
+    WHERE email = :email
+      AND ip_address = :ip
+      AND success = 0
+      AND attempt_time >= (NOW() - INTERVAL {$windowMins} MINUTE)
+");
+$thSt->execute([':email' => $email, ':ip' => $ip]);
+if ((int) $thSt->fetchColumn() >= $maxTries) {
+    json_fail("Too many failed login attempts. Please wait {$windowMins} minutes and try again.", 429);
+}
 
 // ── Look up user ────────────────────────────────────────────────────────────
-$pdo = db();
-$st  = $pdo->prepare('SELECT id, name, email, password_hash, role, is_active FROM users WHERE email = :email LIMIT 1');
+$st = $pdo->prepare('SELECT id, name, email, password_hash, role, is_active FROM users WHERE email = :email LIMIT 1');
 $st->execute([':email' => $email]);
 $user = $st->fetch();
 
@@ -63,10 +62,8 @@ $user = $st->fetch();
 $genericError = 'Invalid email or password.';
 
 if (!$user || !password_verify($password, $user['password_hash'])) {
-    $_SESSION['login_attempts']  = $attempts + 1;
-    if (($_SESSION['login_attempts']) >= $maxTries) {
-        $_SESSION['login_locked_at'] = time();
-    }
+    $pdo->prepare('INSERT INTO login_attempts (email, ip_address, success) VALUES (:email, :ip, 0)')
+        ->execute([':email' => $email, ':ip' => $ip]);
     json_fail($genericError, 401);
 }
 
@@ -74,7 +71,10 @@ if (!(bool) $user['is_active']) {
     json_fail('Your account has been deactivated. Please contact your administrator.', 403);
 }
 
-// ── Success – reset throttle, write session ─────────────────────────────────
+// ── Success – log success, clear recent failures for email+IP, write session ─
+$pdo->prepare('INSERT INTO login_attempts (email, ip_address, success) VALUES (:email, :ip, 1)')
+    ->execute([':email' => $email, ':ip' => $ip]);
+
 $_SESSION['login_attempts']  = 0;
 $_SESSION['login_locked_at'] = 0;
 

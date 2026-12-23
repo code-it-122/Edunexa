@@ -63,60 +63,13 @@ if ($requested !== null) {
 }
 $sid = (int) $selected['id'];
 
-// Overall
-$st = $pdo->prepare("
-    SELECT COUNT(*) AS total,
-           COALESCE(SUM(status = 'present'), 0) AS present,
-           COALESCE(SUM(status = 'absent'),  0) AS absent,
-           COALESCE(SUM(status = 'late'),    0) AS late,
-           COALESCE(SUM(status = 'excused'), 0) AS excused
-    FROM attendance WHERE student_id = :sid
-");
-$st->execute([':sid' => $sid]);
-$sum   = $st->fetch();
-$total = (int) $sum['total'];
+require_once ROOT . '/includes/attendance_helper.php';
 
-// Per subject
-$st = $pdo->prepare("
-    SELECT s.name AS subject_name,
-           COUNT(*) AS total,
-           SUM(a.status = 'present') AS present,
-           SUM(a.status = 'absent')  AS absent,
-           SUM(a.status = 'late')    AS late,
-           SUM(a.status = 'excused') AS excused
-    FROM attendance a
-    JOIN class_subjects cs ON cs.id = a.class_subject_id
-    JOIN subjects s ON s.id = cs.subject_id
-    WHERE a.student_id = :sid
-    GROUP BY s.id, s.name
-    ORDER BY s.name ASC
-");
-$st->execute([':sid' => $sid]);
-$bySubject = [];
-foreach ($st->fetchAll() as $r) {
-    $t = (int) $r['total'];
-    $bySubject[] = [
-        'subject_name' => $r['subject_name'],
-        'total'   => $t,
-        'present' => (int) $r['present'],
-        'absent'  => (int) $r['absent'],
-        'late'    => (int) $r['late'],
-        'excused' => (int) $r['excused'],
-        'rate'    => $t > 0 ? round(((int) $r['present'] / $t) * 100, 1) : null,
-    ];
-}
-
-// Recent records
-$st = $pdo->prepare("
-    SELECT a.date, a.status, s.name AS subject_name
-    FROM attendance a
-    JOIN class_subjects cs ON cs.id = a.class_subject_id
-    JOIN subjects s ON s.id = cs.subject_id
-    WHERE a.student_id = :sid
-    ORDER BY a.date DESC, a.id DESC
-    LIMIT 60
-");
-$st->execute([':sid' => $sid]);
+// Authoritative summary from student_attendance
+$sum       = att_student_summary($pdo, $sid);
+$total     = $sum['marked'];
+$bySubject = att_student_by_session($pdo, $sid);
+$recent    = att_student_recent($pdo, $sid, 60);
 
 json_ok([
     'children' => array_map(fn($k) => [
@@ -131,13 +84,17 @@ json_ok([
         'class_name'       => trim(($selected['class_name'] ?? '') . ' - ' . ($selected['class_section'] ?? ''), ' -'),
     ],
     'summary' => [
-        'total'   => $total,
-        'present' => (int) $sum['present'],
-        'absent'  => (int) $sum['absent'],
-        'late'    => (int) $sum['late'],
-        'excused' => (int) $sum['excused'],
-        'rate'    => $total > 0 ? round(((int) $sum['present'] / $total) * 100, 1) : null,
+        'total'        => $total,
+        'present'      => $sum['present'],
+        'absent'       => $sum['absent'],
+        'late'         => 0,
+        'excused'      => $sum['leave'],
+        'leave'        => $sum['leave'],
+        'working_days' => $sum['working_days'],
+        'unmarked'     => $sum['unmarked'],
+        'calendar_set' => $sum['calendar_set'],
+        'rate'         => $sum['rate'],
     ],
     'by_subject' => $bySubject,
-    'records'    => $st->fetchAll(),
+    'records'    => $recent,
 ]);

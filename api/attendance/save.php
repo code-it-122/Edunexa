@@ -33,6 +33,10 @@ require_role(['teacher', 'admin']);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_fail('Method not allowed.', 405);
 }
+require_csrf();
+
+// Legacy `attendance` table is read-only archive. All new writes go to /api/attendance/v2_save.php.
+json_fail('Legacy attendance endpoint is read-only. Use POST /api/attendance/v2_save.php instead.', 410);
 
 $user = current_user();
 $pdo  = db();

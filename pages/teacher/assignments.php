@@ -278,9 +278,14 @@ $(function () {
                 <td>` + dueBadge + `</td>
                 <td>` + marksBadge + `</td>
                 <td class="text-end">
-                    <button type="button" class="btn btn-sm btn-outline-danger btn-delete-asgn py-1 px-2" data-id="` + a.id + `" data-title="` + escapeHtml(a.title) + `" title="Delete assignment">
-                        <i class="bi bi-trash3"></i>
-                    </button>
+                    <div class="d-inline-flex gap-1">
+                        <a href="marks.php?assignment_id=` + a.id + `" class="btn btn-sm btn-caspa-primary py-1 px-2 text-white" title="Enter / View marks">
+                            <i class="bi bi-check2-square me-1"></i>Marks
+                        </a>
+                        <button type="button" class="btn btn-sm btn-outline-danger btn-delete-asgn py-1 px-2" data-id="` + a.id + `" data-title="` + escapeHtml(a.title) + `" title="Delete assignment">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </div>
                 </td>
             `);
 

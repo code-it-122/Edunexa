@@ -15,6 +15,7 @@
  *
  * Automatic behaviours:
  *   • 401 → redirect to /index.php?error=session_expired
+ *   • Sends X-CSRF-Token from <meta name="csrf-token"> on non-GET requests
  *   • Network errors are caught and converted to rejections
  *   • Content-Type: application/x-www-form-urlencoded for POST
  */
@@ -30,22 +31,43 @@ const api = (() => {
     ? APP_URL
     : window.location.origin;
 
+  function _csrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? (meta.getAttribute('content') || '') : '';
+  }
+
   /**
    * Core request function.
    *
    * @param {'GET'|'POST'} method
-   * @param {string}       endpoint   – absolute path from root, e.g. '/api/auth/login.php'
+   * @param {string}       endpoint   – absolute path from app root, e.g. '/api/auth/login.php' or 'api/auth/login.php'
    * @param {Object}       payload    – data to send
    * @returns {Promise<any>}          – resolves with response.data, rejects with Error
    */
   function _request(method, endpoint, payload = {}) {
-    const url = endpoint.startsWith('http') ? endpoint : BASE + endpoint;
+    let cleanEndpoint = endpoint;
+    if (cleanEndpoint.startsWith(BASE)) {
+      cleanEndpoint = cleanEndpoint.substring(BASE.length);
+    }
+    if (!cleanEndpoint.startsWith('/') && !cleanEndpoint.startsWith('http')) {
+      cleanEndpoint = '/' + cleanEndpoint;
+    }
+    const url = cleanEndpoint.startsWith('http') ? cleanEndpoint : BASE + cleanEndpoint;
 
-    return new Promise((resolve, reject) => {
+    const headers = {};
+    if (String(method).toUpperCase() !== 'GET') {
+      const token = _csrfToken();
+      if (token) {
+        headers['X-CSRF-Token'] = token;
+      }
+    }
+
+    const p = new Promise((resolve, reject) => {
       $.ajax({
         url,
         method,
         data: payload,
+        headers,
         dataType: 'json',
         // For file uploads callers should set processData/contentType themselves
         // and pass the FormData directly.
@@ -79,6 +101,12 @@ const api = (() => {
           reject(new Error(msg));
         });
     });
+    const wrap = (prom) => {
+      prom.done = (fn) => wrap(prom.then(fn));
+      prom.fail = (fn) => wrap(prom.catch(fn));
+      return prom;
+    };
+    return wrap(p);
   }
 
   /**
@@ -110,13 +138,27 @@ const api = (() => {
    * @returns {Promise<any>}
    */
   function upload(endpoint, formData) {
-    const url = endpoint.startsWith('http') ? endpoint : BASE + endpoint;
+    let cleanEndpoint = endpoint;
+    if (cleanEndpoint.startsWith(BASE)) {
+      cleanEndpoint = cleanEndpoint.substring(BASE.length);
+    }
+    if (!cleanEndpoint.startsWith('/') && !cleanEndpoint.startsWith('http')) {
+      cleanEndpoint = '/' + cleanEndpoint;
+    }
+    const url = cleanEndpoint.startsWith('http') ? cleanEndpoint : BASE + cleanEndpoint;
 
-    return new Promise((resolve, reject) => {
+    const headers = {};
+    const token = _csrfToken();
+    if (token) {
+      headers['X-CSRF-Token'] = token;
+    }
+
+    const p = new Promise((resolve, reject) => {
       $.ajax({
         url,
         method: 'POST',
         data: formData,
+        headers,
         processData: false,
         contentType: false,
         dataType: 'json',
@@ -136,6 +178,12 @@ const api = (() => {
           reject(new Error('Upload error. Please try again.'));
         });
     });
+    const wrap = (prom) => {
+      prom.done = (fn) => wrap(prom.then(fn));
+      prom.fail = (fn) => wrap(prom.catch(fn));
+      return prom;
+    };
+    return wrap(p);
   }
 
   return { get, post, upload };

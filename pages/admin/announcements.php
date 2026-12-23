@@ -13,7 +13,8 @@ require_once ROOT . '/includes/auth.php';
 require_once ROOT . '/includes/db.php';
 
 session_boot();
-require_role('admin');
+require_role(['admin', 'principal']);
 
-$pageTitle = 'Announcements';
+$pageTitle  = 'Announcements';
+$activeMenu = 'Announcements';
 require_once ROOT . '/pages/shared/announcements.php';

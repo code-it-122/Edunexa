@@ -64,20 +64,23 @@ if (!$isAssignedTeacher && !$isAdminOrPrincipal) {
     json_fail('Forbidden: you are not assigned to this class subject.', 403);
 }
 
-// 3. Fetch students belonging to that class with left join on attendance for date & class_subject_id
+// 3. Fetch students belonging to that class with left join on student_attendance
+$session = in_array(($_GET['session'] ?? 'morning'), ['morning', 'afternoon'], true)
+    ? (string) ($_GET['session'] ?? 'morning')
+    : 'morning';
 $studentsSql = "
     SELECT st.id as student_id,
            st.admission_number,
            u.name as student_name,
            u.email as student_email,
-           att.id as attendance_id,
-           att.status as attendance_status,
-           att.recorded_by
+           sa.id as attendance_id,
+           sa.status as attendance_status,
+           sa.marked_by as recorded_by
     FROM students st
     JOIN users u ON u.id = st.user_id
-    LEFT JOIN attendance att ON att.student_id = st.id
-                            AND att.class_subject_id = :cs_id
-                            AND att.date = :att_date
+    LEFT JOIN student_attendance sa ON sa.student_id = st.id
+                                   AND sa.attendance_date = :att_date
+                                   AND sa.session = :sess
     WHERE st.class_id = :class_id
       AND u.is_active = 1
     ORDER BY st.admission_number ASC
@@ -85,8 +88,8 @@ $studentsSql = "
 
 $stSt = $pdo->prepare($studentsSql);
 $stSt->execute([
-    ':cs_id'    => $csId,
     ':att_date' => $date,
+    ':sess'     => $session,
     ':class_id' => (int) $cs['class_id'],
 ]);
 $students = $stSt->fetchAll();
@@ -96,6 +99,7 @@ $counts = [
     'total'   => count($students),
     'present' => 0,
     'absent'  => 0,
+    'leave'   => 0,
     'late'    => 0,
     'excused' => 0,
     'unmarked'=> 0,

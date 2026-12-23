@@ -4,6 +4,8 @@
  *
  * Functions
  *   session_boot()           – start session with secure settings
+ *   csrf_token()             – get or generate per-session CSRF token
+ *   require_csrf()           – verify X-CSRF-Token / csrf_token on non-GET requests
  *   current_user()           – return session user array or null
  *   require_login()          – redirect/abort if not logged in
  *   require_role($roles)     – redirect/abort if role not allowed
@@ -15,6 +17,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/error_handler.php';
 
 // ---------------------------------------------------------------------------
 // Session bootstrap
@@ -24,10 +27,13 @@ function session_boot(): void
 {
     if (session_status() === PHP_SESSION_NONE) {
         session_name(SESSION_NAME);
+        $secure = defined('APP_SECURE_COOKIE')
+            ? (bool) APP_SECURE_COOKIE
+            : str_starts_with(strtolower(APP_URL), 'https://');
         session_set_cookie_params([
             'lifetime' => 0,
             'path'     => '/',
-            'secure'   => false,   // set true when HTTPS
+            'secure'   => $secure,
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
@@ -85,7 +91,8 @@ function _auth_fail(int $status, string $message): never
 {
     http_response_code($status);
 
-    $is_api = str_contains($_SERVER['REQUEST_URI'] ?? '', '/api/');
+    $is_api = str_contains($_SERVER['REQUEST_URI'] ?? '', '/api/')
+        || str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/api/');
 
     if ($is_api) {
         header('Content-Type: application/json');
@@ -95,6 +102,42 @@ function _auth_fail(int $status, string $message): never
     }
 
     exit;
+}
+
+// ---------------------------------------------------------------------------
+// CSRF protection
+// ---------------------------------------------------------------------------
+
+/**
+ * Return the per-session CSRF token, creating one if needed.
+ */
+function csrf_token(): string
+{
+    session_boot();
+    if (empty($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+/**
+ * Reject non-GET/HEAD/OPTIONS requests unless a valid CSRF token is supplied
+ * via the X-CSRF-Token header or csrf_token POST field.
+ */
+function require_csrf(): void
+{
+    $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    if (in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
+        return;
+    }
+
+    session_boot();
+    $sent  = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? ($_POST['_csrf'] ?? ''));
+    $known = $_SESSION['csrf_token'] ?? '';
+
+    if (!is_string($sent) || $sent === '' || !is_string($known) || $known === '' || !hash_equals($known, $sent)) {
+        _auth_fail(403, 'Invalid or missing CSRF token.');
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -167,9 +210,13 @@ function allowed_class_ids(array $user): array
             $st = $pdo->prepare('
                 SELECT DISTINCT class_id
                 FROM   class_subjects
-                WHERE  teacher_id = :uid
+                WHERE  teacher_id = :uid1
+                UNION
+                SELECT id AS class_id
+                FROM   classes
+                WHERE  class_teacher_id = :uid2
             ');
-            $st->execute([':uid' => $uid]);
+            $st->execute([':uid1' => $uid, ':uid2' => $uid]);
             $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
             break;
 
